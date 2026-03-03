@@ -1,0 +1,5 @@
+path: D:/guaraarapes/programa contagem madeira/woodcount-ai/dataset_labeled
+train: images/train
+val: images/val
+names:
+- tora

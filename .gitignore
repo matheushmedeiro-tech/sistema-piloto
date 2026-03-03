@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.venv/
+
+# Ultralytics runs and datasets gerados localmente
+runs/
+dataset/
+
+# IDE
+.vscode/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Processed images
+static/processed/

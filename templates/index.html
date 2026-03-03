@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WoodCount AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-overlay"></div>
+      <div class="container hero-content">
+        <h1>WoodCount AI</h1>
+        <p>
+          Plataforma de detecção e contagem de toras com visão computacional para operação
+          rápida, padronizada e confiável.
+        </p>
+        <div class="badges">
+          <span class="badge">Operação offline/local</span>
+          <span class="badge">Modelo atual: {{ model_path_display }}</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="info-card info-grid">
+        <article class="info-item">
+          <h2>Fluxo operacional</h2>
+          <p>
+            Capture ou carregue uma imagem do pátio, execute a análise e receba a contagem
+            total com marcação visual das toras detectadas.
+          </p>
+        </article>
+        <article class="info-item">
+          <h2>Objetivo</h2>
+          <p>
+            Apoiar conferência de campo com velocidade e consistência para reduzir variação
+            manual no processo de contagem.
+          </p>
+        </article>
+      </section>
+
+      <section class="capture-area" id="capture-area">
+        <div class="panel">
+          <h3>Captura</h3>
+          <video id="camera-stream" autoplay playsinline hidden></video>
+          <canvas id="capture-canvas" hidden></canvas>
+          <img id="preview-image" alt="Pré-visualização" hidden />
+          <input
+            id="file-input"
+            class="file-input"
+            type="file"
+            accept="image/*"
+            capture="environment"
+          />
+          <div class="actions">
+            <button id="start-camera-btn" class="btn">Abrir câmera</button>
+            <button id="pick-file-btn" class="btn">Usar foto do celular</button>
+            <button id="take-photo-btn" class="btn" disabled>Tirar foto</button>
+            <button id="send-photo-btn" class="btn btn-primary" disabled>Contar toras</button>
+            <button id="reset-btn" class="btn btn-outline" disabled>Resetar</button>
+          </div>
+        </div>
+
+        <div class="panel result-panel">
+          <h3>Resultado da análise</h3>
+          <div id="loading" class="loading" hidden>
+            <div class="spinner"></div>
+            <span>Processando com IA...</span>
+          </div>
+          <div id="result-box" class="result-box" hidden>
+            <div class="result-kpi">
+              <span class="result-label">Total detectado</span>
+              <strong id="total-detected">0</strong>
+            </div>
+            <img id="result-image" alt="Imagem processada" />
+          </div>
+          <p id="message" class="message"></p>
+        </div>
+      </section>
+    </main>
+
+    <button id="floating-camera-btn" class="floating-btn" title="Abrir câmera">
+      📷
+    </button>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+</html>
