@@ -20,6 +20,9 @@ const message = document.getElementById("message");
 
 let stream = null;
 let capturedBlob = null;
+const MAX_UPLOAD_WIDTH = 1600;
+const UPLOAD_QUALITY = 0.82;
+const REQUEST_TIMEOUT_MS = 90000;
 
 function getUserMediaCompat(constraints) {
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -66,6 +69,7 @@ function loadBlobPreview(blob) {
 async function openCamera() {
   try {
     const cameraConstraints = [
+      { video: { facingMode: "environment" }, audio: false },
       { video: { facingMode: { ideal: "environment" } }, audio: false },
       { video: true, audio: false },
     ];
@@ -156,6 +160,53 @@ function pickPhotoFromDevice() {
   fileInput.click();
 }
 
+function blobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const imageUrl = URL.createObjectURL(blob);
+    const image = new Image();
+
+    image.onload = () => {
+      URL.revokeObjectURL(imageUrl);
+      resolve(image);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(imageUrl);
+      reject(new Error("Falha ao ler a imagem selecionada."));
+    };
+
+    image.src = imageUrl;
+  });
+}
+
+async function optimizeImageBlob(blob) {
+  if (!blob || !blob.type || !blob.type.startsWith("image/")) {
+    return blob;
+  }
+
+  const image = await blobToImage(blob);
+  const scale = Math.min(1, MAX_UPLOAD_WIDTH / image.width);
+  const outputWidth = Math.max(1, Math.round(image.width * scale));
+  const outputHeight = Math.max(1, Math.round(image.height * scale));
+
+  const tempCanvas = document.createElement("canvas");
+  tempCanvas.width = outputWidth;
+  tempCanvas.height = outputHeight;
+
+  const context = tempCanvas.getContext("2d");
+  context.drawImage(image, 0, 0, outputWidth, outputHeight);
+
+  return new Promise((resolve) => {
+    tempCanvas.toBlob(
+      (optimizedBlob) => {
+        resolve(optimizedBlob || blob);
+      },
+      "image/jpeg",
+      UPLOAD_QUALITY
+    );
+  });
+}
+
 function handleFileSelection(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) {
@@ -182,18 +233,49 @@ async function sendPhoto() {
   setMessage("Processando imagem...");
 
   try {
-    const file = new File([capturedBlob], "capture.jpg", { type: "image/jpeg" });
+    const optimizedBlob = await optimizeImageBlob(capturedBlob);
     const formData = new FormData();
-    formData.append("image", file);
+    formData.append("image", optimizedBlob, "capture.jpg");
 
-    const response = await fetch("/predict", {
-      method: "POST",
-      body: formData,
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
 
-    const data = await response.json();
+    let response;
+    try {
+      response = await fetch("/predict", {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    let data = null;
+    let rawText = "";
+
+    if (contentType.includes("application/json")) {
+      data = await response.json();
+    } else {
+      rawText = await response.text();
+    }
+
     if (!response.ok) {
-      throw new Error(data.error || "Erro ao processar imagem");
+      const backendMessage = data && data.error ? data.error : "";
+      const htmlHint = rawText ? " O servidor retornou HTML em vez de JSON." : "";
+      throw new Error(
+        backendMessage ||
+          `Falha ao processar imagem (HTTP ${response.status}).${htmlHint}`
+      );
+    }
+
+    if (!data) {
+      throw new Error(
+        `Resposta inesperada do servidor (HTTP ${response.status}): esperado JSON e recebido '${contentType || "desconhecido"}'.`
+      );
     }
 
     totalDetected.textContent = String(data.total_detected ?? 0);
@@ -206,6 +288,11 @@ async function sendPhoto() {
 
     setMessage("Detecção concluída com sucesso.");
   } catch (error) {
+    if (error && error.name === "AbortError") {
+      setMessage("Tempo limite excedido ao processar imagem. Tente uma foto mais próxima ou menor.", true);
+      return;
+    }
+
     setMessage(error.message, true);
   } finally {
     loading.hidden = true;
